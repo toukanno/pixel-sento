@@ -1,1 +1,152 @@
-<\!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ピクセルアート銭湯経営ゲーム</title><style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Noto Sans JP',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem}h1{font-size:2.5rem;margin-bottom:.5rem}.sub{color:#94a3b8;margin-bottom:2rem}.badge{display:inline-block;padding:.4rem 1rem;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.3);border-radius:999px;color:#38bdf8;font-size:.85rem;margin-bottom:1.5rem}.desc{max-width:400px;color:#94a3b8;line-height:1.8}.wip{margin-top:2rem;padding:1rem 2rem;background:rgba(255,255,255,.05);border-radius:8px;font-size:.85rem;color:#64748b}</style></head><body><div style="font-size:4rem;margin-bottom:1rem">🚧</div><h1>♨ ピクセル銭湯 ピクセルアート銭湯経営ゲーム</h1><p class="sub">pixel-sento</p><div class="badge">開発中</div><p class="desc">このアプリは現在開発中です。もうすぐ遊べるようになります！</p><div class="wip">🛠 Under Construction — Coming Soon</div></body></html>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ピクセル銭湯</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Courier New',monospace;background:#1a1a2e;color:#e0e0e0;min-height:100vh;image-rendering:pixelated}
+#app{max-width:600px;margin:0 auto;padding:.5rem}
+h1{text-align:center;font-size:1.3rem;padding:.8rem;color:#4fc3f7;text-shadow:2px 2px #0d47a1;letter-spacing:.2em}
+.top-bar{display:flex;justify-content:space-between;padding:.5rem .8rem;background:#0d1b2a;border:2px solid #1b3a5c;margin-bottom:.5rem;font-size:.8rem}
+.top-bar .money{color:#ffd54f}
+.top-bar .day{color:#81d4fa}
+.top-bar .rep{color:#ef5350}
+canvas{display:block;margin:0 auto;border:2px solid #1b3a5c;background:#0a1628;cursor:pointer}
+.panel{background:#0d1b2a;border:2px solid #1b3a5c;padding:.8rem;margin-top:.5rem;font-size:.75rem}
+.panel-title{color:#4fc3f7;font-size:.85rem;margin-bottom:.5rem;border-bottom:1px solid #1b3a5c;padding-bottom:.3rem}
+.log{height:60px;overflow-y:auto;color:#78909c;line-height:1.5;font-size:.7rem}
+.log div{padding:1px 0}
+.upgrade-grid{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+.up-btn{padding:.5rem;background:#162447;border:1px solid #1b3a5c;color:#b0bec5;cursor:pointer;font-size:.7rem;font-family:inherit;transition:all .2s;text-align:left}
+.up-btn:hover:not(.locked){background:#1f3060;border-color:#4fc3f7}
+.up-btn.locked{opacity:.4;cursor:default}
+.up-btn .cost{color:#ffd54f;float:right}
+.up-btn .lv{color:#4fc3f7;font-size:.65rem}
+.cust-bar{display:flex;gap:.3rem;margin:.4rem 0;flex-wrap:wrap}
+.cust{width:18px;height:18px;display:inline-block;text-align:center;line-height:18px;font-size:12px}
+.actions{display:flex;gap:.4rem;margin-top:.5rem}
+.act-btn{flex:1;padding:.5rem;background:#1b3a5c;border:1px solid #4fc3f7;color:#4fc3f7;cursor:pointer;font-family:inherit;font-size:.75rem;transition:all .2s}
+.act-btn:hover{background:#4fc3f7;color:#0d1b2a}
+.act-btn:disabled{opacity:.4;cursor:default}
+</style>
+</head>
+<body>
+<div id="app">
+<h1>ピクセル銭湯</h1>
+<div class="top-bar">
+  <span class="money" id="money">💰 5000円</span>
+  <span class="day" id="day">📅 1日目</span>
+  <span class="rep" id="rep">⭐ 評判: 50</span>
+</div>
+<canvas id="sento" width="560" height="280"></canvas>
+<div class="cust-bar" id="custBar"></div>
+<div class="actions">
+  <button class="act-btn" onclick="openDoors()" id="openBtn">開店する</button>
+  <button class="act-btn" onclick="closeDoors()" id="closeBtn" disabled>閉店する</button>
+  <button class="act-btn" onclick="nextDay()">次の日へ</button>
+</div>
+<div class="panel">
+  <div class="panel-title">設備アップグレード</div>
+  <div class="upgrade-grid" id="upgrades"></div>
+</div>
+<div class="panel">
+  <div class="panel-title">ログ</div>
+  <div class="log" id="log"></div>
+</div>
+</div>
+<script>
+const C=document.getElementById('sento'),ctx=C.getContext('2d');
+let state={money:5000,day:1,rep:50,open:false,customers:[],served:0,
+  facilities:{bath:{lv:1,name:'浴槽',cost:2000,cap:3},wash:{lv:1,name:'洗い場',cost:1500,cap:2},
+    locker:{lv:1,name:'ロッカー',cost:1000,cap:5},garden:{lv:0,name:'庭園',cost:5000,cap:0},
+    sauna:{lv:0,name:'サウナ',cost:8000,cap:0},vending:{lv:0,name:'自販機',cost:3000,cap:0}}
+};
+const custEmoji=['👴','👵','🧑','👩','👨','🧒'];
+let logs=[];
+function log(msg){logs.unshift('> '+msg);if(logs.length>20)logs.pop();document.getElementById('log').innerHTML=logs.map(l=>'<div>'+l+'</div>').join('')}
+function updateUI(){
+  document.getElementById('money').textContent='💰 '+state.money.toLocaleString()+'円';
+  document.getElementById('day').textContent='📅 '+state.day+'日目';
+  document.getElementById('rep').textContent='⭐ 評判: '+state.rep;
+  document.getElementById('openBtn').disabled=state.open;
+  document.getElementById('closeBtn').disabled=!state.open;
+  renderUpgrades();renderCustomers();
+}
+function renderUpgrades(){
+  const el=document.getElementById('upgrades');el.innerHTML='';
+  Object.entries(state.facilities).forEach(([k,f])=>{
+    const cost=f.cost*Math.max(1,f.lv);const locked=state.money<cost;
+    el.innerHTML+=`<button class="up-btn ${locked?'locked':''}" onclick="buyUpgrade('${k}')">
+      ${f.name} <span class="lv">Lv.${f.lv}</span><br><span class="cost">${cost.toLocaleString()}円</span></button>`;
+  });
+}
+function renderCustomers(){
+  const el=document.getElementById('custBar');
+  el.innerHTML=state.customers.map(c=>`<span class="cust" style="opacity:${c.happy?.8:.5}">${c.emoji}</span>`).join('');
+}
+function buyUpgrade(k){
+  const f=state.facilities[k];const cost=f.cost*Math.max(1,f.lv);
+  if(state.money<cost)return;state.money-=cost;f.lv++;
+  if(f.cap)f.cap+=k==='bath'?2:k==='wash'?1:3;
+  log(f.name+'をLv.'+f.lv+'に強化！');state.rep=Math.min(100,state.rep+3);updateUI();
+}
+function maxCustomers(){return state.facilities.bath.cap+state.facilities.wash.cap}
+function openDoors(){
+  if(state.open)return;state.open=true;log('開店しました！');
+  const max=maxCustomers();const attract=Math.min(max,Math.floor(state.rep/10)+2+Math.floor(Math.random()*3));
+  for(let i=0;i<attract;i++){
+    setTimeout(()=>{
+      if(!state.open)return;
+      const c={emoji:custEmoji[Math.floor(Math.random()*custEmoji.length)],happy:Math.random()<state.rep/100,pay:300+state.facilities.bath.lv*100+(state.facilities.sauna.lv>0?200:0)};
+      state.customers.push(c);log(c.emoji+'が来店！');updateUI()},i*800);
+  }
+  updateUI();
+}
+function closeDoors(){
+  if(!state.open)return;state.open=false;
+  let income=0;state.customers.forEach(c=>{if(c.happy){income+=c.pay;state.served++}else{state.rep=Math.max(0,state.rep-1)}});
+  state.money+=income;state.customers=[];
+  log('閉店。売上: '+income.toLocaleString()+'円');
+  if(state.facilities.vending.lv>0){const v=state.facilities.vending.lv*150;state.money+=v;log('自販機売上: '+v+'円')}
+  updateUI();
+}
+function nextDay(){
+  if(state.open)closeDoors();state.day++;
+  const maint=200*Object.values(state.facilities).reduce((s,f)=>s+f.lv,0);
+  state.money-=maint;state.rep=Math.min(100,state.rep+(state.facilities.garden.lv>0?2:0)+1);
+  log('---'+state.day+'日目 開始 (維持費: '+maint+'円)---');updateUI();
+}
+function drawSento(){
+  ctx.fillStyle='#0a1628';ctx.fillRect(0,0,560,280);
+  // Floor
+  ctx.fillStyle='#1a2744';ctx.fillRect(0,200,560,80);
+  // Tiles pattern
+  for(let x=0;x<560;x+=20)for(let y=200;y<280;y+=20){ctx.fillStyle=(x/20+y/20)%2===0?'#1e2d50':'#1a2744';ctx.fillRect(x,y,20,20)}
+  // Bath
+  ctx.fillStyle='#0d47a1';ctx.fillRect(30,80,200,110);ctx.fillStyle='#1565c0';ctx.fillRect(35,85,190,100);
+  // Steam
+  const t=Date.now()/1000;
+  ctx.fillStyle='rgba(255,255,255,.15)';
+  for(let i=0;i<5;i++){const x=60+i*35,y=70-Math.sin(t+i)*10;ctx.beginPath();ctx.arc(x,y,8+Math.sin(t*2+i)*3,0,Math.PI*2);ctx.fill()}
+  ctx.fillStyle='#4fc3f7';ctx.font='10px monospace';ctx.fillText('浴槽 Lv.'+state.facilities.bath.lv,90,140);
+  // Wash area
+  ctx.fillStyle='#263238';ctx.fillRect(280,100,120,80);ctx.fillStyle='#37474f';ctx.fillRect(285,105,110,70);
+  ctx.fillStyle='#4fc3f7';ctx.fillText('洗い場 Lv.'+state.facilities.wash.lv,300,145);
+  // Lockers
+  for(let i=0;i<Math.min(state.facilities.locker.cap,8);i++){ctx.fillStyle='#5d4037';ctx.fillRect(440+i%4*28,90+(i>=4?40:0),24,35);ctx.fillStyle='#8d6e63';ctx.fillRect(442+i%4*28,92+(i>=4?40:0),20,31)}
+  // Sauna
+  if(state.facilities.sauna.lv>0){ctx.fillStyle='#bf360c';ctx.fillRect(440,180,100,50);ctx.fillStyle='#e65100';ctx.fillRect(445,185,90,40);ctx.fillStyle='#ffd54f';ctx.fillText('サウナ',470,210)}
+  // Garden
+  if(state.facilities.garden.lv>0){ctx.fillStyle='#1b5e20';ctx.fillRect(10,10,100,50);ctx.fillStyle='#2e7d32';for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(30+i*25,35,12,0,Math.PI*2);ctx.fill()}}
+  // Customers in bath
+  state.customers.forEach((c,i)=>{const x=50+i*30,y=120;ctx.font='16px sans-serif';ctx.fillText(c.emoji,x,y)});
+  // Noren (entrance curtain)
+  ctx.fillStyle='#1565c0';ctx.fillRect(250,10,60,40);ctx.fillStyle='#fff';ctx.font='bold 11px sans-serif';ctx.fillText('ゆ',272,35);
+  requestAnimationFrame(drawSento);
+}
+drawSento();updateUI();log('ピクセル銭湯へようこそ！');
+</script>
+</body>
+</html>
