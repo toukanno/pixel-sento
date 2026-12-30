@@ -19,3 +19,11 @@ open index.html
 
 - ブラウザだけで完結するピクセル銭湯アプリ
 - データはlocalStorageに保存（該当する場合）
+
+## デモ
+
+https://toukanno.github.io/pixel-sento/
+
+## ライセンス
+
+[MIT License](LICENSE)
